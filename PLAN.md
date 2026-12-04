@@ -466,6 +466,23 @@ Job Aggregator/
   now-redundant `dedup_jobs` call in `pipeline.py` (`fetch_jobs` already
   dedupes internally since the location-merge fix). 7 new pytest tests;
   97 tests passing total.
+- **Resume-tailoring conversation started** ("build-a-resume-with-me" from
+  Later/someday, not roadmap step 10 — that's still "Bulk prepare" below,
+  unbuilt; a prior in-progress commit had mislabeled this as step 10,
+  now fixed): `funnel.missing_keywords` finds words a job description
+  uses that a resume doesn't, and `missing_keywords_for_candidate` does
+  the same starting from a `pending_scoring.json` entry and its own
+  `best_resume` pick. Exposed as the `get_missing_keywords` MCP tool.
+  `CLAUDE.md`'s new "Tailoring a resume for a specific job" section
+  covers the actual conversation: ask the user about each word before
+  it goes in a draft, write drafts to a new file, never touch the real
+  resume — plus an explicit override to skip the back-and-forth and just
+  get the raw list if the user wants to edit manually. 6 new pytest
+  tests; 103 tests passing total.
+  - **Not yet built**: the part of the conversation flow that actually
+    drafts the tailored resume file and walks through each word with the
+    user — only the keyword-finding tool and the ground rules exist so
+    far. No live run of the full conversation yet either.
 
 ---
 

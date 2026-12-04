@@ -122,6 +122,73 @@ def fit_quotient(resume_keywords: set[str], job: Job) -> float | None:
     return round(100 * len(overlap) / len(resume_keywords), 1)
 
 
+# Pronouns, auxiliaries, and job-posting boilerplate — scoped to
+# missing_keywords only, kept separate from _STOPWORDS on purpose.
+# _STOPWORDS is deliberately minimal because it also feeds fit_quotient
+# and title matching, both already verified live against real jobs
+# (see PLAN.md's step 8 Fit Quotient numbers) — widening it would shift
+# those already-confirmed results. missing_keywords has no such history
+# to protect, and without a much bigger filter it's unusably noisy: a
+# real Stripe posting returned 215 "missing" words, most of them this
+# kind of filler, before this list existed.
+_MISSING_KEYWORDS_NOISE = {
+    "about", "after", "again", "against", "all", "am", "any", "are",
+    "because", "been", "before", "being", "below", "between", "both",
+    "can", "could", "did", "do", "does", "doing", "down", "during",
+    "each", "few", "further", "had", "has", "having", "he", "her",
+    "here", "hers", "herself", "him", "himself", "his", "how", "i",
+    "its", "itself", "just", "ll", "me", "more", "most", "must", "my",
+    "myself", "no", "nor", "now", "off", "once", "only", "other",
+    "ought", "ours", "ourselves", "out", "own", "re", "same", "she",
+    "should", "some", "someone", "such", "them", "themselves", "there",
+    "these", "they", "those", "through", "too", "up", "use", "using",
+    "very", "was", "we", "were", "what", "when", "where", "which",
+    "while", "who", "whom", "why", "would", "you",
+    # structural boilerplate present in virtually every posting — never
+    # itself a skill the person has or lacks
+    "minimum", "preferred", "qualifications", "requirement",
+    "requirements", "responsibilities",
+}
+
+
+def missing_keywords(resume_keywords: set[str], job: Job) -> set[str]:
+    """Significant words in the job description that DON'T appear in a
+    resume — the "build-a-resume-with-me" starting point (see CLAUDE.md's
+    "Tailoring a resume for a specific job").
+
+    This only flags words; it never implies the person has that
+    experience. Whether any of them reflect something real is always the
+    user's call to make, never invented or assumed here.
+    """
+    if not job.description:
+        return set()
+    return _words(job.description) - resume_keywords - _MISSING_KEYWORDS_NOISE
+
+
+def missing_keywords_for_candidate(candidate: dict, resumes: dict[str, set[str]]) -> list[str]:
+    """missing_keywords, but starting from one pending_scoring.json entry
+    and its own best_resume pick, instead of a Job object and resume you
+    already chose by hand. Empty if the candidate has no best_resume
+    (e.g. no resumes matched it) or no description. Returns a sorted
+    list, not a set, so it's stable to show or hand off directly.
+    """
+    best_resume = candidate.get("best_resume")
+    if not best_resume:
+        return []
+    job = Job(
+        external_id=candidate["external_id"],
+        company=candidate["company"],
+        ats=candidate["ats"],
+        title=candidate["title"],
+        location=candidate.get("location"),
+        url=candidate["url"],
+        department=candidate.get("department"),
+        posted_at=candidate.get("posted_at"),
+        description=candidate.get("description"),
+    )
+    return sorted(missing_keywords(resumes.get(best_resume, set()), job))
+
+
 def best_fit_quotient(resumes: dict[str, set[str]], job: Job) -> tuple[str | None, float | None]:
     """Fit Quotient against every resume; returns whichever one fits best.
 

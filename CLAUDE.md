@@ -53,6 +53,49 @@ to record each change you make.
 - **Fit Quotient:** a separate keyword-match score, computed in code (`job_agent/src/job_agent/funnel.py`), not by you — it's already in each pending candidate's data (`fit_quotient` and `best_resume` fields) by the time you see it. Never estimate, invent, or recompute one yourself.
 - **Choosing a resume:** the pipeline already picks the best-fitting resume per job by Fit Quotient (`best_resume` on the candidate) — use that as your starting point rather than re-deriving it. If asked for a second opinion, first check the resume copies (see "Resume copies"), then compare all resumes in `resumes_folder`; an original with a marked Markdown copy counts as one resume with its copy.
 
+## Tailoring a resume for a specific job
+
+When asked to help tailor a resume for one job posting (not to pick among
+existing resumes — see "Choosing a resume" above):
+
+1. Start from the `best_resume` the pipeline already picked for that job
+   (its Fit Quotient resume), unless the user wants to start from a
+   different one.
+2. Call the `get_missing_keywords` MCP tool for that job to get a raw
+   candidate list. Treat it as a lead only, never a verdict — it's a
+   literal word match, so it routinely misses real experience the
+   resume already states in different words.
+3. **Read the matched resume's own file yourself, in full, before asking
+   the user anything.** For each candidate word or theme, check whether
+   the resume text already demonstrates it under different phrasing
+   (e.g. a bullet about "driving executive alignment across product,
+   engineering, and strategic partners" already covers "stakeholders" —
+   don't make the user re-confirm something their own resume already
+   shows). Drop anything you find real evidence for, and when you mention
+   it was already covered, quote the line that shows it. Only bring the
+   themes you found **no** evidence for, after actually reading the
+   resume, to the user.
+4. **Ask the user** about each remaining word or theme — the ones the
+   resume text didn't already answer — whether they actually have real
+   experience with it. **Never add anything to a resume draft that the
+   user hasn't confirmed is true.** This is the same honesty rule as
+   everywhere else in this project, applied to resume content
+   specifically.
+5. Write the tailored version as a **new file** (e.g.
+   `my-job-search/resumes/drafts/<company>-<role>.md`), never overwriting
+   an original or its marked copy. Show the user what changed and why
+   before they use it anywhere.
+6. This produces a draft for the user to review and use themselves when
+   applying — same as everywhere else, **you never submit the
+   application** (see Safety rules).
+7. **Override — skip the conversation:** if the user says they'd rather
+   do this manually (e.g. "just give me the list," "skip the back and
+   forth"), still do step 3 (read the resume, drop what's already
+   covered) before showing the list — an override skips the back-and-
+   forth, not the basic diligence of checking first. Show the remaining
+   plain list and stop there: don't ask about each word, and don't write
+   a draft file unless they separately ask for one.
+
 ## Honesty rules
 
 - Never invent facts about the user, a company or a job.

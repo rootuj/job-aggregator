@@ -7,6 +7,8 @@ from job_agent.funnel import (
     load_profile,
     load_resumes,
     location_rank_bonus,
+    missing_keywords,
+    missing_keywords_for_candidate,
     prefilter_by_title,
     run_funnel,
     title_match_strength,
@@ -58,6 +60,54 @@ def test_fit_quotient_is_none_without_a_description():
 def test_fit_quotient_is_none_with_no_resume_keywords():
     job = _job("1", "PM", description="python payments")
     assert fit_quotient(set(), job) is None
+
+
+def test_missing_keywords_returns_job_words_not_in_the_resume():
+    resume_keywords = {"payments", "leadership"}
+    job = _job("1", "PM", description="We need marketplace and partnership experience with payments.")
+    assert missing_keywords(resume_keywords, job) == {"marketplace", "partnership", "experience", "need"}
+
+
+def test_missing_keywords_is_empty_without_a_description():
+    assert missing_keywords({"payments"}, _job("1", "PM", description=None)) == set()
+
+
+def test_missing_keywords_is_empty_when_resume_covers_everything():
+    job = _job("1", "PM", description="payments leadership")
+    assert missing_keywords({"payments", "leadership", "extra"}, job) == set()
+
+
+def test_missing_keywords_filters_common_filler_and_boilerplate_words():
+    job = _job("1", "PM", description="You should have experience. Minimum Qualifications: strong SQL skills.")
+    assert missing_keywords(set(), job) == {"experience", "strong", "sql", "skills"}
+
+
+def _candidate(best_resume="resume.md", description="We need marketplace and payments experience."):
+    return {
+        "external_id": "1",
+        "company": "X",
+        "ats": "greenhouse",
+        "title": "PM",
+        "location": None,
+        "url": "u1",
+        "department": None,
+        "posted_at": None,
+        "description": description,
+        "best_resume": best_resume,
+    }
+
+
+def test_missing_keywords_for_candidate_uses_its_own_best_resume():
+    resumes = {"resume.md": {"payments"}, "other.md": set()}
+    assert missing_keywords_for_candidate(_candidate(), resumes) == ["experience", "marketplace", "need"]
+
+
+def test_missing_keywords_for_candidate_is_empty_with_no_best_resume():
+    assert missing_keywords_for_candidate(_candidate(best_resume=None), {}) == []
+
+
+def test_missing_keywords_for_candidate_is_empty_without_a_description():
+    assert missing_keywords_for_candidate(_candidate(description=None), {"resume.md": {"payments"}}) == []
 
 
 def test_ensure_description_is_a_noop_for_non_workday_jobs_that_already_have_one():

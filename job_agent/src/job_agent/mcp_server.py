@@ -13,6 +13,7 @@ from mcp.server.mcpserver import MCPServer
 
 from job_agent import resume_copies
 from job_agent.discovery import add_discovered_companies, discover_from_hn, discover_from_yc
+from job_agent.funnel import load_resumes, missing_keywords_for_candidate
 from job_agent.pipeline import DEFAULT_PENDING_SCORING_PATH, run_pipeline
 from job_agent.scoring import record_score
 from job_agent.watchlist import Company, add_company, load_watchlist
@@ -109,6 +110,30 @@ def delete_orphaned_resume_copy(original_name: str) -> None:
     """Delete a leftover copy whose original resume no longer exists.
     Only call this after the user says yes — never on your own."""
     resume_copies.delete_orphaned_copy(original_name)
+
+
+@mcp.tool()
+def get_missing_keywords(company: str, external_id: str) -> dict:
+    """For one candidate in pending_scoring.json, find words its job
+    description uses that its own best-matching resume doesn't
+    (funnel.missing_keywords_for_candidate). This is a starting point
+    for the resume-tailoring conversation in CLAUDE.md's "Tailoring a
+    resume for a specific job" — never a verdict on what the resume
+    should say, and never written into a draft without asking the user
+    about each word first (unless they've asked to skip that).
+    """
+    if not DEFAULT_PENDING_SCORING_PATH.exists():
+        raise ValueError("No pending_scoring.json yet — run run_daily_pipeline first")
+    candidates = json.loads(DEFAULT_PENDING_SCORING_PATH.read_text())
+    candidate = next(
+        (c for c in candidates if c["company"] == company and c["external_id"] == external_id), None
+    )
+    if candidate is None:
+        raise ValueError(f"No pending candidate for {company} / {external_id}")
+    return {
+        "best_resume": candidate.get("best_resume"),
+        "missing_keywords": missing_keywords_for_candidate(candidate, load_resumes()),
+    }
 
 
 @mcp.tool()
