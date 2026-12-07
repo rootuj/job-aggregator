@@ -22,6 +22,25 @@ def test_index_with_no_data_shows_empty_state(client):
     assert "Nothing pending" in response.text
 
 
+def test_format_posted_at_parses_an_iso_timestamp():
+    assert main_module._format_posted_at("2026-10-06T16:43:43-04:00") == "2026-10-06"
+
+
+def test_format_posted_at_parses_a_lever_epoch_millisecond_string():
+    # Lever (Palantir) gives a raw Unix millisecond timestamp, unlike
+    # every other ATS's ISO string — found live against real data.
+    assert main_module._format_posted_at("1738954423524") == "2025-02-07"
+
+
+def test_format_posted_at_is_unknown_for_missing_data():
+    assert main_module._format_posted_at(None) == "unknown"
+    assert main_module._format_posted_at("") == "unknown"
+
+
+def test_format_posted_at_falls_back_to_the_raw_value_if_unparseable():
+    assert main_module._format_posted_at("not a date") == "not a date"
+
+
 def _pending(**overrides):
     job = {
         "external_id": "1", "company": "X", "title": "A Job", "url": "u",

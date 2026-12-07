@@ -51,9 +51,32 @@ _STOPWORDS = {
 }
 
 
-def _words(text: str) -> set[str]:
+def _tokens(text: str) -> list[str]:
+    """Significant words, in their original order — unlike _words, which
+    throws order away. Needed to tell "product manager" (adjacent, a
+    real phrase) from "product ... manager" (scattered, coincidental)."""
     tokens = re.findall(r"[a-z0-9]+", text.lower())
-    return {t for t in tokens if t not in _STOPWORDS and len(t) > 1}
+    return [t for t in tokens if t not in _STOPWORDS and len(t) > 1]
+
+
+def _words(text: str) -> set[str]:
+    return set(_tokens(text))
+
+
+def _longest_common_run(a: list[str], b: list[str]) -> int:
+    """Length of the longest contiguous run of words two ordered word
+    sequences share (longest-common-substring, over whole words, not
+    characters)."""
+    if not a or not b:
+        return 0
+    best = 0
+    table = [[0] * (len(b) + 1) for _ in range(len(a) + 1)]
+    for i in range(1, len(a) + 1):
+        for j in range(1, len(b) + 1):
+            if a[i - 1] == b[j - 1]:
+                table[i][j] = table[i - 1][j - 1] + 1
+                best = max(best, table[i][j])
+    return best
 
 
 def title_matches(job_title: str, target_titles: list[str]) -> bool:
@@ -204,15 +227,26 @@ def best_fit_quotient(resumes: dict[str, set[str]], job: Job) -> tuple[str | Non
 
 
 def title_match_strength(job_title: str, target_titles: list[str]) -> int:
-    """How many meaningful words a job's title shares with its best-matching
-    target title — e.g. "Product Manager, Radar" shares 2 words ("product",
-    "manager") with "Principal Product Manager", while "Head of AMER
-    Startups" shares only 1 ("head") with "Head of Product". Unlike
-    title_matches (a yes/no pre-filter), this is a ranking signal."""
-    job_words = _words(job_title)
-    if not job_words or not target_titles:
+    """How many words IN A ROW ("product manager") a job's title shares
+    with its best-matching target title — e.g. "Product Manager, Radar"
+    shares the 2-word run "product manager" with "Principal Product
+    Manager". A run of length 1 counts as no match (0): a single shared
+    word like "manager" or "product" is too generic to mean anything —
+    sales, marketing, operations, and customer-success managers all
+    share the word "manager" with "Principal Product Manager" without
+    being product management roles. Found live: the previous
+    bag-of-words version (any shared words, regardless of order) let
+    "Sales Manager, Product- Fraud & Risk" and "Manager, Customer
+    Success" rank alongside real Staff Product Manager roles once the
+    dashboard started showing this ranking directly (see PLAN.md).
+    Unlike title_matches (a deliberately lenient yes/no pre-filter,
+    unchanged by this), this is a ranking signal only.
+    """
+    job_tokens = _tokens(job_title)
+    if not job_tokens or not target_titles:
         return 0
-    return max(len(job_words & _words(target)) for target in target_titles)
+    best = max(_longest_common_run(job_tokens, _tokens(target)) for target in target_titles)
+    return best if best >= 2 else 0
 
 
 _LOCATION_RANK_POINTS = [20, 18, 15, 10]  # same scale as rubric.md's own Location fit scoring

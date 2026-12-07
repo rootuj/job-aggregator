@@ -516,6 +516,59 @@ Job Aggregator/
     — Job Score should be used selectively, on jobs the user is actually
     considering, not as a routine sweep. This dashboard change is the
     correct fix for that, instead of just scoring faster.
+- **`title_match_strength` fixed again — bag-of-words was still wrong,
+  one level up.** Putting the unscored list directly on the dashboard
+  (above) immediately surfaced a second real ranking bug the user
+  caught live: `title_match_strength` counted ANY shared words between
+  a job title and a target title, regardless of order, so "Sales
+  Manager, Product- Fraud & Risk," "Product Marketing Manager," and
+  "Product Operations Manager" ranked alongside real Staff Product
+  Manager roles just for containing "product" and "manager"
+  *somewhere*. Worse, the single generic word "manager" alone was
+  enough for "Manager, Customer Success," "AI Outcomes Manager," and
+  "Incident Response Manager" to pass the pre-filter and show up at
+  all. Fixed properly, not patched: `title_match_strength` now finds
+  the longest CONTIGUOUS run of shared words (real longest-common-
+  substring over words, via `_longest_common_run`, using a new
+  order-preserving `_tokens`) instead of set intersection, and a run of
+  length 1 counts as zero — a single generic word carries no ranking
+  weight on its own. `title_matches` (the initial fetch-stage
+  pre-filter) is deliberately left untouched — it's intentionally
+  lenient for a different reason (avoiding missing real matches before
+  paying Workday's per-job description-fetch cost; moot for the
+  current all-Greenhouse/Lever/Ashby watchlist, but could matter again
+  if a Workday company gets added) and this is a separate concern from
+  ranking quality.
+  - Verified live, same real 100-candidate pipeline run: all of the
+    above titles dropped out of the top 20 entirely; the list is now
+    genuine PM/Forward-Deployed roles only.
+  - **Known remaining limit, not fixed**: "Forward Deployed AI
+    Accelerator, Marketing" still shares the real 2-word phrase
+    "forward deployed" with target title "Forward Deployed PM" and
+    still ranks on title alone — title text can't distinguish an actual
+    forward-deployed PM role from an unrelated program that happens to
+    use the same two words. This needs reading the posting, which is
+    Job Score's job (the rubric's Title fit criterion), not the
+    Funnel's — consistent with how every other title-precision
+    decision in this project has been drawn.
+  - 5 new/updated pytest tests; 106 job_agent tests passing total.
+- **Posted date added to the dashboard.** `posted_at` was already
+  captured for every job (`jobs.py`) but never shown. Its raw format
+  differs by ATS — confirmed live: Greenhouse/Ashby/OpenAI give an ISO
+  timestamp, Lever (Palantir) gives a raw Unix millisecond number
+  (`"1738954423524"`) with no other indication it's a date at all.
+  `dashboard/main.py`'s new `_format_posted_at` normalizes both to a
+  plain date for the new "Posted" column; a format neither branch
+  recognizes falls back to showing the raw value rather than hiding
+  real data. 4 new pytest tests.
+- **Found, not yet fixed**: Incident Response Manager's Fit Quotient
+  (21.0) was real, just confusing — it matched against
+  `Rootu_Joshi_Resume_Ethos.md`, a resume variant, not the usual
+  `Rootu_Joshi_Resume2026.md`, and generic risk/operations words
+  happened to overlap enough. Same root cause as the missing-keywords
+  limitation already documented above: literal word overlap isn't real
+  relevance. No code fix proposed for this one — it's a Fit Quotient
+  limitation to keep in mind when reading the dashboard, not a bug.
 
 ---
 

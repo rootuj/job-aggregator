@@ -6,6 +6,7 @@ lives here. Run with `uv run dashboard` from the dashboard/ folder.
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 import yaml
@@ -34,6 +35,24 @@ def _load_scored_jobs() -> list[dict]:
     return jobs
 
 
+def _format_posted_at(raw: str | None) -> str:
+    """posted_at's raw format differs by ATS (jobs.py leaves it as-is on
+    purpose — see its Job docstring): Greenhouse/Ashby/OpenAI give an
+    ISO timestamp, but Lever (Palantir) gives a raw Unix millisecond
+    number like "1738954423524". Normalize both to a plain date for
+    display; fall back to showing the raw value rather than hiding it
+    if some future ATS uses a format neither branch recognizes — never
+    silently drop real data just because it didn't parse."""
+    if not raw:
+        return "unknown"
+    if raw.isdigit():
+        return datetime.fromtimestamp(int(raw) / 1000, tz=timezone.utc).date().isoformat()
+    try:
+        return datetime.fromisoformat(raw).date().isoformat()
+    except ValueError:
+        return raw
+
+
 def _load_pending_jobs() -> list[dict]:
     """Jobs the Funnel found but Job Score hasn't looked at yet, ranked
     by funnel_rank — a free, code-only signal (see funnel.py), not a
@@ -50,6 +69,8 @@ def _load_pending_jobs() -> list[dict]:
     if not PENDING_SCORING_PATH.exists():
         return []
     jobs = json.loads(PENDING_SCORING_PATH.read_text())
+    for job in jobs:
+        job["posted_date"] = _format_posted_at(job.get("posted_at"))
     jobs.sort(key=lambda j: -(j.get("funnel_rank") or -1))
     return jobs
 

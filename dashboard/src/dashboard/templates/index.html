@@ -49,6 +49,7 @@
             <th>Fit Quotient</th>
             <th>Title</th>
             <th>Company</th>
+            <th>Posted</th>
             <th>Location</th>
             <th>Best resume</th>
           </tr>
@@ -59,6 +60,7 @@
               <td>{{ job.fit_quotient if job.fit_quotient is not none else "—" }}</td>
               <td><a href="{{ job.url }}" target="_blank">{{ job.title }}</a></td>
               <td>{{ job.company }}</td>
+              <td>{{ job.posted_date }}</td>
               <td>{{ job.location or "unknown" }}</td>
               <td>{{ job.best_resume or "—" }}</td>
             </tr>

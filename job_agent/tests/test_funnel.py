@@ -204,9 +204,22 @@ def test_run_funnel_sorts_by_fit_quotient_and_respects_top_n():
     assert top[0][2] == 100.0
 
 
-def test_title_match_strength_counts_shared_words():
+def test_title_match_strength_counts_a_contiguous_phrase_match():
     assert title_match_strength("Product Manager, Radar", ["Principal Product Manager"]) == 2
-    assert title_match_strength("Head of AMER Startups (AI Sales)", ["Head of Product"]) == 1
+
+
+def test_title_match_strength_is_zero_for_a_single_scattered_word():
+    # "Head" alone is too generic to count — regression for the bug
+    # found live: this used to return 1 (bag-of-words), which let
+    # "Sales Manager, Product- Fraud & Risk" and similar titles rank
+    # alongside real Product Manager roles just for containing "manager"
+    # or "product" somewhere, not as an adjacent phrase.
+    assert title_match_strength("Head of AMER Startups (AI Sales)", ["Head of Product"]) == 0
+    assert title_match_strength("Sales Manager, Product- Fraud & Risk", ["Principal Product Manager"]) == 0
+    assert title_match_strength("Manager, Customer Success", ["Principal Product Manager"]) == 0
+
+
+def test_title_match_strength_is_zero_with_no_shared_words():
     assert title_match_strength("Warehouse Associate", ["Head of Product"]) == 0
 
 
