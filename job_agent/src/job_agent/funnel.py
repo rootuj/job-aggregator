@@ -255,17 +255,25 @@ def run_funnel(
     resumes: dict[str, set[str]],
     client: httpx.Client,
     top_n: int = 20,
-) -> list[tuple[Job, str | None, float | None]]:
+) -> list[tuple[Job, str | None, float | None, float]]:
     """Title pre-filter -> backfill descriptions -> rank -> top N.
 
-    Returns (job, best_resume, fit_quotient) triples, ranked by a
-    combined score (see _funnel_rank), not Fit Quotient alone. A job
-    with no description (Fit Quotient None) sorts last, never padding
-    the results.
+    Returns (job, best_resume, fit_quotient, funnel_rank) quadruples,
+    ranked by funnel_rank (see _funnel_rank), not Fit Quotient alone. A
+    job with no description (Fit Quotient None) sorts last, never
+    padding the results.
+
+    funnel_rank is returned, not just used internally, so a caller
+    comparing candidates ACROSS companies (the dashboard's unscored-jobs
+    list) can reuse it instead of re-sorting by fit_quotient alone — the
+    same mistake this function itself exists to avoid within one
+    company (see the module docstring and PLAN.md's "Fix Funnel ranking"
+    entry).
     """
     survivors = prefilter_by_title(jobs, profile.get("target_titles") or [])
     survivors = [ensure_description(job, company, client) for job in survivors]
 
     scored = [(job, *best_fit_quotient(resumes, job)) for job in survivors]
-    scored.sort(key=lambda triple: (triple[2] is None, -_funnel_rank(triple[0], triple[2], profile)))
-    return scored[:top_n]
+    ranked = [(job, best_resume, fit, _funnel_rank(job, fit, profile)) for job, best_resume, fit in scored]
+    ranked.sort(key=lambda quad: (quad[2] is None, -quad[3]))
+    return ranked[:top_n]

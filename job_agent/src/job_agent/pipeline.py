@@ -56,13 +56,14 @@ def run_pipeline(
             changes_by_id = {c.job.external_id: c for c in changes}
 
             top = run_funnel(company, jobs, profile, resumes, client, top_n=top_n_per_company)
-            for job, best_resume, fit_quotient in top:
+            for job, best_resume, fit_quotient, funnel_rank in top:
                 change = changes_by_id.get(job.external_id)
                 candidates.append(
                     {
                         **asdict(job),
                         "best_resume": best_resume,
                         "fit_quotient": fit_quotient,
+                        "funnel_rank": funnel_rank,
                         "change": change.change if change else "unchanged",
                         "repost_count": change.repost_count if change else 0,
                         "age_days": change.age_days if change else 0,

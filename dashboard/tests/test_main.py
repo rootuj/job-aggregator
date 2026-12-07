@@ -19,14 +19,44 @@ def test_index_with_no_data_shows_empty_state(client):
     response = client.get("/")
     assert response.status_code == 200
     assert "No scored jobs yet" in response.text
+    assert "Nothing pending" in response.text
 
 
-def test_index_shows_pending_count(client):
-    main_module.PENDING_SCORING_PATH.write_text(json.dumps([{"title": "A"}, {"title": "B"}]))
+def _pending(**overrides):
+    job = {
+        "external_id": "1", "company": "X", "title": "A Job", "url": "u",
+        "location": "Remote", "fit_quotient": 10.0, "funnel_rank": 10.0, "best_resume": "resume.md",
+    }
+    job.update(overrides)
+    return job
+
+
+def test_index_shows_pending_jobs_ranked_by_funnel_rank(client):
+    # Sorted by funnel_rank, NOT fit_quotient: a higher raw fit_quotient
+    # with no title/location relevance (see funnel.py's _funnel_rank)
+    # must NOT outrank a job with a lower fit_quotient but a higher
+    # funnel_rank — that's the exact bug PLAN.md's "Fix Funnel ranking"
+    # entry already fixed inside one company; this is the dashboard's
+    # equivalent, across companies.
+    main_module.PENDING_SCORING_PATH.write_text(json.dumps([
+        _pending(title="High Fit, Irrelevant Title", fit_quotient=40.0, funnel_rank=40.0),
+        _pending(title="Lower Fit, Real Match", fit_quotient=10.0, funnel_rank=55.0),
+    ]))
 
     response = client.get("/")
 
-    assert "2 jobs fetched but not scored yet" in response.text
+    assert response.text.index("Lower Fit, Real Match") < response.text.index("High Fit, Irrelevant Title")
+
+
+def test_index_sorts_pending_jobs_with_no_funnel_rank_last(client):
+    main_module.PENDING_SCORING_PATH.write_text(json.dumps([
+        _pending(title="No Rank", funnel_rank=None),
+        _pending(title="Has Rank", funnel_rank=5.0),
+    ]))
+
+    response = client.get("/")
+
+    assert response.text.index("Has Rank") < response.text.index("No Rank")
 
 
 def test_index_sorts_strong_before_maybe_before_skip(client):

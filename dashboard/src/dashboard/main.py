@@ -34,16 +34,30 @@ def _load_scored_jobs() -> list[dict]:
     return jobs
 
 
-def _pending_count() -> int:
+def _load_pending_jobs() -> list[dict]:
+    """Jobs the Funnel found but Job Score hasn't looked at yet, ranked
+    by funnel_rank — a free, code-only signal (see funnel.py), not a
+    verdict. Shown so the dashboard has something real to show without
+    waiting on (optional, model-driven) Job Score; see PLAN.md's
+    "free core that works with no AI" principle.
+
+    Sorted by funnel_rank, NOT fit_quotient: fit_quotient alone has no
+    idea whether a title is actually relevant, which is exactly the bug
+    PLAN.md's "Fix Funnel ranking" entry already found and fixed within
+    one company — sorting this cross-company list by raw fit_quotient
+    would quietly reintroduce the same mistake.
+    """
     if not PENDING_SCORING_PATH.exists():
-        return 0
-    return len(json.loads(PENDING_SCORING_PATH.read_text()))
+        return []
+    jobs = json.loads(PENDING_SCORING_PATH.read_text())
+    jobs.sort(key=lambda j: -(j.get("funnel_rank") or -1))
+    return jobs
 
 
 @app.get("/")
 def index(request: Request):
     return templates.TemplateResponse(
-        request, "index.html", {"jobs": _load_scored_jobs(), "pending_count": _pending_count()}
+        request, "index.html", {"jobs": _load_scored_jobs(), "pending_jobs": _load_pending_jobs()}
     )
 
 

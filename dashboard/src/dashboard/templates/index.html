@@ -2,12 +2,8 @@
 {% block content %}
   <h1>Today's matches</h1>
 
-  {% if pending_count %}
-    <p class="notice">{{ pending_count }} job{{ "s" if pending_count != 1 else "" }} fetched but not scored yet — ask Claude to score the pending jobs.</p>
-  {% endif %}
-
   {% if not jobs %}
-    <p class="empty">No scored jobs yet. Run the pipeline and ask Claude to score the results.</p>
+    <p class="empty">No scored jobs yet. See the Fit Quotient list below, or ask Claude to score any of them.</p>
   {% else %}
     <div class="table-wrap">
       <table>
@@ -33,6 +29,38 @@
                 {% if job.overrides %}<span class="override">{{ job.overrides|join(", ") }}</span>{% endif %}
                 {{ job.notes|join("; ") }}
               </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+
+  <h2>Not yet scored — ranked by Fit Quotient</h2>
+  <p class="notice">Fit Quotient is a free, keyword-match signal, not a Job Score — it hasn't been checked against your location, comp, or must-haves yet. Ask Claude to score any of these you're actually considering.</p>
+
+  {% if not pending_jobs %}
+    <p class="empty">Nothing pending. Run the pipeline to fetch jobs.</p>
+  {% else %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Fit Quotient</th>
+            <th>Title</th>
+            <th>Company</th>
+            <th>Location</th>
+            <th>Best resume</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for job in pending_jobs %}
+            <tr>
+              <td>{{ job.fit_quotient if job.fit_quotient is not none else "—" }}</td>
+              <td><a href="{{ job.url }}" target="_blank">{{ job.title }}</a></td>
+              <td>{{ job.company }}</td>
+              <td>{{ job.location or "unknown" }}</td>
+              <td>{{ job.best_resume or "—" }}</td>
             </tr>
           {% endfor %}
         </tbody>

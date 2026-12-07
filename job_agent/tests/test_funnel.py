@@ -262,3 +262,8 @@ def test_run_funnel_does_not_let_a_generic_title_match_bury_a_real_one():
     assert sales_result[2] == 40.0
     assert pm_result[2] == 30.0
     assert top[0][0].external_id == "2"  # ...but the real PM role still ranks first, on the combined score
+    # funnel_rank (index 3) must reflect that same ordering — this is the
+    # value a caller comparing jobs ACROSS companies (e.g. the dashboard)
+    # should sort by instead of re-deriving a worse ranking from raw
+    # fit_quotient alone.
+    assert pm_result[3] > sales_result[3]

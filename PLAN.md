@@ -483,6 +483,39 @@ Job Aggregator/
     drafts the tailored resume file and walks through each word with the
     user — only the keyword-finding tool and the ground rules exist so
     far. No live run of the full conversation yet either.
+- **Dashboard now shows unscored jobs too, ranked for free** — found
+  missing while testing the pipeline live: the dashboard only ever
+  showed scored jobs, so after a real `run_daily_pipeline` (100
+  candidates, 6 real companies) it just said "not scored yet" and showed
+  nothing, even though `PLAN.md`'s own "free core that works with no AI"
+  principle says Fit Quotient and the dashboard shouldn't need Job Score
+  (a model-driven, optional step) to be useful. A new "Not yet scored"
+  table on `/` shows every pending job directly from
+  `pending_scoring.json` — title, company, location, best resume — no
+  Claude involved.
+  - **Caught before shipping**: the obvious implementation (sort by
+    `fit_quotient`) would have reintroduced the exact bug already fixed
+    once for the Funnel's own top-20 cutoff — Fit Quotient alone has no
+    idea whether a title is relevant, so irrelevant Anthropic/Ramp
+    customer-success roles (fit ~30) briefly outranked the real Stripe
+    Staff PM role (fit 27.6) in a live check. Fixed at the source instead
+    of patching around it: `run_funnel` now returns its already-computed
+    combined ranking (`funnel_rank` — Fit Quotient blended with
+    title-match strength and location, previously calculated only
+    in-memory and discarded) as a 4th value per candidate;
+    `pipeline.py` persists it to `pending_scoring.json`; the dashboard
+    sorts by `funnel_rank`, not `fit_quotient`. Verified live after the
+    fix: the real Stripe PM/Director roles sort correctly above the
+    irrelevant customer-success postings.
+  - 5 new pytest tests (2 dashboard, 1 funnel, 1 pipeline, plus an
+    updated regression test); 109 job_agent + dashboard tests passing
+    total.
+  - Also recalibrated mid-conversation: Job Score was about to be
+    batch-run across all 100 pending candidates by default. `PLAN.md`'s
+    own "Claude is an optional upgrade" principle says that's backwards
+    — Job Score should be used selectively, on jobs the user is actually
+    considering, not as a routine sweep. This dashboard change is the
+    correct fix for that, instead of just scoring faster.
 
 ---
 
