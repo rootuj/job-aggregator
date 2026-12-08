@@ -116,6 +116,26 @@ and `profile.yaml` directly and following the rubric exactly (see
 **Later / someday**: build-a-resume-with-me, warm-intro finder, easy
 double-click install, hosted version.
 
+**Ideas borrowed from Jack & Jill** (an AI job-search product looked at
+in Dec 2026 — not committed to yet, just candidates to pick from):
+
+- **Company growth signals.** Rank companies by whether they're
+  growing. The free half is already in our data: `tracking.py` records
+  each watched company's jobs daily, so "open roles now vs. a month ago"
+  (hiring speed) is plain code — but only for companies *already* on the
+  watchlist, so it helps rank or prune the list, not find new companies.
+  Judging companies not yet on the list by funding or headcount growth
+  needs either a paid data source or the model searching the web, so
+  that half is optional.
+- **Application simulator.** Show how a job's screening software and a
+  recruiter's first read would see a resume against one posting. The
+  screening-software half is code we mostly have (Fit Quotient,
+  `get_missing_keywords`); the recruiter's-read half is model judgment.
+  Fits with the resume-tailoring flow already started.
+- **"New this week" on the dashboard.** Every job already carries
+  `age_days` (days since we first saw it), so this is a free, code-only
+  filter — no model needed.
+
 ## File structure
 
 Kept up to date as real folders/files are added (not every tiny file —
