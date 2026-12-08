@@ -12,7 +12,7 @@ from dataclasses import asdict
 from mcp.server.mcpserver import MCPServer
 
 from job_agent import resume_copies
-from job_agent.discovery import add_discovered_companies, discover_from_hn, discover_from_yc
+from job_agent.discovery import CompanyCandidate, add_discovered_companies, discover_from_hn, discover_from_yc
 from job_agent.funnel import load_resumes, missing_keywords_for_candidate
 from job_agent.pipeline import DEFAULT_PENDING_SCORING_PATH, run_pipeline
 from job_agent.scoring import record_score
@@ -157,6 +157,21 @@ def discover_companies_yc(batches: list[str]) -> dict:
     than guessing.
     """
     candidates = discover_from_yc(batches)
+    return add_discovered_companies(candidates)
+
+
+@mcp.tool()
+def discover_companies_by_name(names: list[str], hint_urls: dict[str, str] | None = None) -> dict:
+    """Add companies you found by name — e.g. by searching the web for
+    ones matching the user's target_titles/industries/locations, or
+    reading a VC's portfolio page — to the watchlist, if they're on a
+    known ATS. Picking which names are worth checking is your judgment
+    call; this just does the same deterministic check + add that
+    discover_companies_hn/yc do. hint_urls optionally maps a name to a
+    known website/careers URL, tried first for ATS detection.
+    """
+    hint_urls = hint_urls or {}
+    candidates = [CompanyCandidate(name=n, source="search", hint_url=hint_urls.get(n)) for n in names]
     return add_discovered_companies(candidates)
 
 

@@ -569,6 +569,35 @@ Job Aggregator/
   limitation already documented above: literal word overlap isn't real
   relevance. No code fix proposed for this one — it's a Fit Quotient
   limitation to keep in mind when reading the dashboard, not a bug.
+- **AI-driven discovery grew two more ad hoc paths** (both reuse the
+  existing `add_discovered_companies`/`discover_companies_by_name` —
+  no new code needed for the ad hoc version of either):
+  - **By company name**: the model searches the web or a VC's portfolio
+    page for company names likely to match the user, then feeds them
+    through `discover_companies_by_name`. Used so far on a free-text
+    web search (17 companies added) and on Perplexity's "Target
+    Companies" spreadsheet (102 companies verified against our own ATS
+    detector and added — not trusted as-is).
+  - **By open job posting, found live**: a Google search restricted to
+    ATS-hosted pages (`site:boards.greenhouse.io OR site:jobs.lever.co
+    OR site:jobs.ashbyhq.com OR site:apply.workable.com`) plus a title
+    and location, found a real, currently-open role (Pair Team,
+    added) — the result URL
+    hands over the company, ATS, and slug directly, no guessing needed.
+    Caught one real trap this way: a Lever board for "Jobgether" looked
+    like a company but is actually a recruiting *service* reposting
+    client roles — excluded rather than added, since the pipeline would
+    otherwise show jobs under the wrong employer.
+  - **Not yet built**: an automated, scheduled version of the job-
+    posting search. That needs a real search API, since scraping
+    Google's results page directly isn't reliable (CAPTCHAs) and isn't
+    something this project will do. The real option is **Google's
+    Custom Search JSON API** (free up to 100 queries/day, paid beyond
+    that) — it supports the same `site:` OR query syntax plus
+    `dateRestrict=d1` for "past 24 hours". Needs the user to set up
+    their own API key (Claude can't create accounts), then a small
+    `discover_from_google_search()` alongside the existing
+    `discover_from_hn`/`discover_from_yc` in `discovery.py`.
 
 ---
 

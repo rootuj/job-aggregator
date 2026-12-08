@@ -7,6 +7,13 @@ has its own layout, and parsing arbitrary heterogeneous HTML reliably is
 a judgment call, not a deterministic one — ask Claude to check a
 specific VC's portfolio page directly when you want that, rather than
 this module guessing at a generic scraper.
+
+That "ask Claude directly" path is add_discovered_companies itself: it
+takes any list of CompanyCandidate, regardless of source. A model
+searching the web or a VC's portfolio page for company names (source=
+"search" or similar) can feed its findings straight into it — the
+model's judgment picks candidate names, this function's deterministic
+ATS check decides which are actually reachable.
 """
 
 from __future__ import annotations
