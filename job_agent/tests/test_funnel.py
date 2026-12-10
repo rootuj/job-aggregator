@@ -4,6 +4,7 @@ from job_agent.funnel import (
     best_fit_quotient,
     ensure_description,
     fit_quotient,
+    funnel_rank_parts,
     load_profile,
     load_resumes,
     location_rank_bonus,
@@ -280,3 +281,18 @@ def test_run_funnel_does_not_let_a_generic_title_match_bury_a_real_one():
     # should sort by instead of re-deriving a worse ranking from raw
     # fit_quotient alone.
     assert pm_result[3] > sales_result[3]
+
+
+def test_funnel_rank_parts_break_down_the_rank():
+    # Real numbers from the top live candidate (Upstart, Dec 2026).
+    job = _job("1", "Principal Product Manager, Growth", location="United States | Remote")
+    profile = {"target_titles": ["Principal Product Manager"], "locations": {"ranked": ["Remote (US)"]}}
+
+    parts = funnel_rank_parts(job, 33.3, profile)
+
+    assert parts == {"fit_quotient": 33.3, "title_match": 45, "location": 20}
+
+
+def test_funnel_rank_parts_treat_a_missing_fit_quotient_as_zero():
+    parts = funnel_rank_parts(_job("1", "Chef"), None, {})
+    assert parts == {"fit_quotient": 0, "title_match": 0, "location": 0}

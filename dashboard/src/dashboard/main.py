@@ -18,10 +18,14 @@ from fastapi.templating import Jinja2Templates
 from dashboard.config import PENDING_SCORING_PATH, PROFILE_PATH, SCORED_RESULTS_PATH
 
 _HERE = Path(__file__).resolve().parent
+_WEB_BUILD = _HERE.parent.parent / "web" / "dist"
 
 app = FastAPI(title="Job Aggregator Dashboard")
 templates = Jinja2Templates(directory=str(_HERE / "templates"))
 app.mount("/static", StaticFiles(directory=str(_HERE / "static")), name="static")
+# The React app (dashboard/web) only exists here once `npm run build` has run.
+if _WEB_BUILD.is_dir():
+    app.mount("/app", StaticFiles(directory=str(_WEB_BUILD), html=True), name="app")
 
 _RECOMMENDATION_RANK = {"Strong": 0, "Maybe": 1, "Skip": 2, "not enough information": 3}
 
@@ -72,6 +76,24 @@ def _load_pending_jobs() -> list[dict]:
     for job in jobs:
         job["posted_date"] = _format_posted_at(job.get("posted_at"))
     jobs.sort(key=lambda j: -(j.get("funnel_rank") or -1))
+    return jobs
+
+
+_API_JOB_FIELDS = (
+    "company", "title", "url", "location", "department", "posted_date", "age_days", "change",
+    "repost_count", "fit_quotient", "funnel_rank", "rank_parts", "best_resume",
+)
+
+
+@app.get("/api/jobs")
+def api_jobs() -> list[dict]:
+    """Pending jobs, best first, each with its Job Score attached if the
+    model has scored it. Descriptions are left out to keep this small."""
+    scored = json.loads(SCORED_RESULTS_PATH.read_text()) if SCORED_RESULTS_PATH.exists() else {}
+    jobs = []
+    for job in _load_pending_jobs():
+        key = f"{job['company']}::{job['external_id']}"
+        jobs.append({"id": key, **{field: job.get(field) for field in _API_JOB_FIELDS}, "score": scored.get(key)})
     return jobs
 
 

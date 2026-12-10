@@ -91,6 +91,16 @@ and `profile.yaml` directly and following the rubric exactly (see
 - **Dashboard never pads results**: it shows fewer matches rather than
   padding with weak ones.
 - **Settings tab** in the dashboard, built for non-technical users.
+- **Dashboard screens are React** (decided Dec 2026, replacing the Jinja2
+  pages step by step). Vite + React + TypeScript + Tailwind + shadcn/ui,
+  compiled into plain files that the existing FastAPI server hands out —
+  still one Python server, and Node is only needed to *build* the
+  screens, never to use them daily. Not Next.js: most of its features
+  need its own always-running Node server, which only pays off when
+  hosting for many users. In-app chat with Claude is a separate,
+  not-yet-made decision: it needs the user's own Anthropic API key and
+  costs per use, so it stays optional (see "Claude is an optional
+  upgrade").
 - **Resume required at setup** — the pipeline doesn't run without one.
 
 ## Roadmap
@@ -159,11 +169,14 @@ Job Aggregator/
 │   │                      imports job_agent's Python, only reads its JSON/YAML
 │   ├── pyproject.toml
 │   ├── uv.lock
-│   └── src/dashboard/
-│       ├── config.py    — paths to job_agent's data files + profile.yaml
-│       ├── main.py      — FastAPI app: "/" (today's matches), "/settings"
-│       ├── templates/   — Jinja2 HTML (no JS framework)
-│       └── static/style.css
+│   ├── src/dashboard/
+│   │   ├── config.py    — paths to job_agent's data files + profile.yaml
+│   │   ├── main.py      — FastAPI: "/api/jobs" (JSON for React), serves the React app at "/app";
+│   │   │                  old Jinja2 pages "/" and "/settings" still here until replaced
+│   │   ├── templates/   — old Jinja2 HTML
+│   │   └── static/style.css
+│   └── web/             — the React screens (Vite + TypeScript + Tailwind + shadcn/ui);
+│                          `npm run build` compiles them into web/dist (gitignored)
 └── job_agent/           — the engine (step 3+), separate from the dashboard
     ├── pyproject.toml   — project metadata + dependencies
     ├── uv.lock          — exact locked dependency versions
@@ -618,6 +631,35 @@ Job Aggregator/
     their own API key (Claude can't create accounts), then a small
     `discover_from_google_search()` alongside the existing
     `discover_from_hn`/`discover_from_yc` in `discovery.py`.
+- **New React dashboard, first screen built** (`dashboard/web/`, at
+  http://localhost:8420/app). Inspired by Jack & Jill's layout, built
+  from a mockup the user approved: a slim menu, a ranked job list with
+  filters (All / Remote / Posted this week), and a detail panel.
+  - **"Why it ranked"**: the detail panel breaks `funnel_rank` into its
+    three real parts (Fit Quotient + title match × 15 + location
+    bonus). The dashboard can't import the engine, so the engine now
+    saves these parts itself: `funnel.funnel_rank_parts` (what
+    `_funnel_rank` now sums) and a new `rank_parts` field in
+    `pending_scoring.json`. Data from runs before this change has no
+    `rank_parts`; the panel says so instead of guessing.
+  - **`/api/jobs`**: the pending list as JSON, best first, with any Job
+    Score attached, descriptions left out to keep it small.
+  - ⌘K search over jobs and settings (switched from fuzzy matching to
+    "every typed word must appear" after "radar" matched 86 unrelated
+    titles), ↑/↓ or j/k to move through the list, dark mode, and an
+    "Ask Claude" menu that copies a ready-made score or tailoring
+    request to paste into Claude (the app itself doesn't call Claude).
+  - Verified live in the browser against the real 205-job list. Bug
+    caught there: this shadcn version's `CommandDialog` needs its
+    contents wrapped in `<Command>`, or opening search blanks the page.
+  - 2 new engine tests, 3 new dashboard tests.
+  - **Not yet done**: Settings screen in React, then removing the old
+    Jinja2 pages (`/` still shows the old page); `install.sh` doesn't
+    build the React app yet, so a fresh copy needs `npm install && npm
+    run build` in `dashboard/web` first; resume words matched/missing
+    in the detail panel (both lists need a noise filter first — the
+    raw lists include filler like "across" and salary numbers like
+    "182").
 
 ---
 

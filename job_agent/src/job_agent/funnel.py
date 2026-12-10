@@ -272,14 +272,22 @@ def location_rank_bonus(location_text: str | None, ranked_locations: list[str]) 
     return 0
 
 
+def funnel_rank_parts(job: Job, fit: float | None, profile: dict) -> dict[str, float]:
+    """The three pieces funnel_rank adds up — persisted so the dashboard
+    can show WHY a job ranked, not just the total."""
+    return {
+        "fit_quotient": fit or 0,
+        "title_match": title_match_strength(job.title, profile.get("target_titles") or []) * 15,
+        "location": location_rank_bonus(job.location, profile.get("locations", {}).get("ranked") or []),
+    }
+
+
 def _funnel_rank(job: Job, fit: float | None, profile: dict) -> float:
     """Combines Fit Quotient with title-match strength and a location
     bonus — see the module docstring for why Fit Quotient alone isn't
     enough. Weights are chosen so a strong title+location match can
     outrank a merely-higher-Fit-Quotient irrelevant job."""
-    title_component = title_match_strength(job.title, profile.get("target_titles") or []) * 15
-    location_component = location_rank_bonus(job.location, profile.get("locations", {}).get("ranked") or [])
-    return (fit or 0) + title_component + location_component
+    return sum(funnel_rank_parts(job, fit, profile).values())
 
 
 def run_funnel(

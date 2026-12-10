@@ -146,3 +146,35 @@ def test_saving_settings_checks_the_visa_sponsorship_box(client):
     assert response.status_code == 303
     saved = yaml.safe_load(main_module.PROFILE_PATH.read_text())
     assert saved["needs_visa_sponsorship"] is True
+
+
+def test_api_jobs_is_empty_with_no_data(client):
+    assert client.get("/api/jobs").json() == []
+
+
+def test_api_jobs_ranks_by_funnel_rank_and_leaves_out_descriptions(client):
+    main_module.PENDING_SCORING_PATH.write_text(json.dumps([
+        _pending(external_id="1", title="Lower", funnel_rank=10.0, description="long text"),
+        _pending(external_id="2", title="Higher", funnel_rank=50.0,
+                 rank_parts={"fit_quotient": 20.0, "title_match": 30, "location": 0}),
+    ]))
+
+    jobs = client.get("/api/jobs").json()
+
+    assert [j["title"] for j in jobs] == ["Higher", "Lower"]
+    assert jobs[0]["id"] == "X::2"
+    assert jobs[0]["rank_parts"] == {"fit_quotient": 20.0, "title_match": 30, "location": 0}
+    assert jobs[1]["rank_parts"] is None
+    assert all("description" not in j for j in jobs)
+
+
+def test_api_jobs_attaches_the_job_score_when_scored(client):
+    main_module.PENDING_SCORING_PATH.write_text(json.dumps([_pending(external_id="1"), _pending(external_id="2")]))
+    main_module.SCORED_RESULTS_PATH.write_text(json.dumps({
+        "X::1": {"company": "X", "external_id": "1", "job_score": 82, "recommendation": "Strong"},
+    }))
+
+    jobs = {j["id"]: j for j in client.get("/api/jobs").json()}
+
+    assert jobs["X::1"]["score"]["job_score"] == 82
+    assert jobs["X::2"]["score"] is None

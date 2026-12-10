@@ -14,7 +14,7 @@ from pathlib import Path
 
 import httpx
 
-from job_agent.funnel import load_profile, load_resumes, run_funnel
+from job_agent.funnel import funnel_rank_parts, load_profile, load_resumes, run_funnel
 from job_agent.jobs import fetch_jobs
 from job_agent.scoring import DEFAULT_SCORED_RESULTS_PATH, prune_stale_scores
 from job_agent.tracking import diff_jobs, load_state, save_state
@@ -64,6 +64,7 @@ def run_pipeline(
                         "best_resume": best_resume,
                         "fit_quotient": fit_quotient,
                         "funnel_rank": funnel_rank,
+                        "rank_parts": funnel_rank_parts(job, fit_quotient, profile),
                         "change": change.change if change else "unchanged",
                         "repost_count": change.repost_count if change else 0,
                         "age_days": change.age_days if change else 0,

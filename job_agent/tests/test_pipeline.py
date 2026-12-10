@@ -40,6 +40,8 @@ def test_run_pipeline_writes_candidates_with_change_and_fit_info(tmp_path, monke
     assert data[0]["best_resume"] == "a.md"
     assert data[0]["fit_quotient"] == 100.0
     assert data[0]["funnel_rank"] == 100.0
+    assert data[0]["rank_parts"] == {"fit_quotient": 100.0, "title_match": 0, "location": 0}
+    assert sum(data[0]["rank_parts"].values()) == data[0]["funnel_rank"]
     assert data[0]["repost_count"] == 0
     assert data[0]["age_days"] == 0
 
