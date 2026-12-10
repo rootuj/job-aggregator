@@ -25,6 +25,23 @@ export function formatPosted(job: Job): string {
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: sameYear ? undefined : 'numeric' })
 }
 
+// The pipeline runs daily at 9am; an hour of slack covers the run itself.
+const STALE_AFTER_HOURS = 25
+
+export function describeUpdated(iso: string): { label: string; stale: boolean } {
+  const updated = new Date(iso)
+  const now = new Date()
+  const yesterday = new Date(now)
+  yesterday.setDate(now.getDate() - 1)
+  const time = updated.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+
+  let label = updated.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  if (updated.toDateString() === now.toDateString()) label = `today at ${time}`
+  else if (updated.toDateString() === yesterday.toDateString()) label = `yesterday at ${time}`
+
+  return { label, stale: (now.getTime() - updated.getTime()) / 3_600_000 > STALE_AFTER_HOURS }
+}
+
 export function resumeLabel(fileName: string): string {
   return fileName.replace(/\.(md|txt|pdf|docx?)$/i, '').replace(/_/g, ' ')
 }

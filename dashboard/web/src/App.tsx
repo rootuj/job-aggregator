@@ -50,6 +50,7 @@ export default function App() {
   const [filter, setFilter] = useState<Filter>('all')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null)
 
   useEffect(() => {
     fetch('/api/jobs')
@@ -59,6 +60,10 @@ export default function App() {
       })
       .then(setJobs)
       .catch(() => setLoadFailed(true))
+    fetch('/api/status')
+      .then((response) => (response.ok ? response.json() : { jobs_updated_at: null }))
+      .then((status) => setUpdatedAt(status.jobs_updated_at))
+      .catch(() => setUpdatedAt(null))
   }, [])
 
   const visibleJobs = useMemo(() => applyFilter(jobs ?? [], filter), [jobs, filter])
@@ -109,6 +114,7 @@ export default function App() {
           onSelect={setSelectedId}
           filter={filter}
           onFilterChange={setFilter}
+          updatedAt={updatedAt}
         />
         <main className="min-h-0 overflow-y-auto px-8 py-7">
           <div className="max-w-2xl">

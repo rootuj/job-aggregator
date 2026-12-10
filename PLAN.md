@@ -653,6 +653,22 @@ Job Aggregator/
     caught there: this shadcn version's `CommandDialog` needs its
     contents wrapped in `<Command>`, or opening search blanks the page.
   - 2 new engine tests, 3 new dashboard tests.
+  - **"Last updated" note**, added after testing the real 9am job by
+    triggering it through launchd (it worked: 126 companies, 1,110
+    candidates, 76 seconds — the first run on the full watchlist; the
+    Dec 8 run had only covered 23). The log showed the 9am run never
+    happened on Dec 5, 9, or 10, and nothing said so — likely the Mac
+    being off or logged out (launchd only runs this job while logged
+    in), not confirmed. `/api/status` reports when
+    `pending_scoring.json` was last written; the job list says
+    "Updated today at 10:15 AM", or shows an amber warning once that's
+    over 25 hours old.
+  - **Caching fix, found while testing that**: browsers kept an old
+    copy of the app's start page after a rebuild, so they kept running
+    the previous build. The server now tells browsers to re-check
+    `/app` pages on every load (`Cache-Control: no-cache`); the
+    compiled code files get a new name each build, so they stay cached.
+  - 3 more dashboard tests (19 total).
   - **Not yet done**: Settings screen in React, then removing the old
     Jinja2 pages (`/` still shows the old page); `install.sh` doesn't
     build the React app yet, so a fresh copy needs `npm install && npm

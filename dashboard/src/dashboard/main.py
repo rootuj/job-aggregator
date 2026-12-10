@@ -27,6 +27,18 @@ app.mount("/static", StaticFiles(directory=str(_HERE / "static")), name="static"
 if _WEB_BUILD.is_dir():
     app.mount("/app", StaticFiles(directory=str(_WEB_BUILD), html=True), name="app")
 
+
+@app.middleware("http")
+async def revalidate_app_shell(request: Request, call_next):
+    """Browsers otherwise keep serving an old index.html after a rebuild,
+    which points at the previous build's (deleted) code. Files under
+    /app/assets/ get a new name each build, so they can stay cached."""
+    response = await call_next(request)
+    path = request.url.path
+    if path.startswith("/app") and not path.startswith("/app/assets/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
 _RECOMMENDATION_RANK = {"Strong": 0, "Maybe": 1, "Skip": 2, "not enough information": 3}
 
 
@@ -95,6 +107,16 @@ def api_jobs() -> list[dict]:
         key = f"{job['company']}::{job['external_id']}"
         jobs.append({"id": key, **{field: job.get(field) for field in _API_JOB_FIELDS}, "score": scored.get(key)})
     return jobs
+
+
+@app.get("/api/status")
+def api_status() -> dict:
+    """When the pipeline last rewrote the job list, so the screens can
+    flag a missed daily run instead of quietly showing old jobs."""
+    if not PENDING_SCORING_PATH.exists():
+        return {"jobs_updated_at": None}
+    modified = datetime.fromtimestamp(PENDING_SCORING_PATH.stat().st_mtime, tz=timezone.utc)
+    return {"jobs_updated_at": modified.isoformat()}
 
 
 @app.get("/")

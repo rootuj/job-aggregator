@@ -1,4 +1,5 @@
 import json
+import os
 
 import pytest
 import yaml
@@ -178,3 +179,19 @@ def test_api_jobs_attaches_the_job_score_when_scored(client):
 
     assert jobs["X::1"]["score"]["job_score"] == 82
     assert jobs["X::2"]["score"] is None
+
+
+def test_api_status_has_no_update_time_before_the_first_run(client):
+    assert client.get("/api/status").json() == {"jobs_updated_at": None}
+
+
+def test_api_status_reports_when_the_job_list_was_last_written(client):
+    main_module.PENDING_SCORING_PATH.write_text("[]")
+    os.utime(main_module.PENDING_SCORING_PATH, (1_765_184_400, 1_765_184_400))
+
+    assert client.get("/api/status").json() == {"jobs_updated_at": "2025-12-08T09:00:00+00:00"}
+
+
+def test_the_app_start_page_is_rechecked_on_every_load(client):
+    assert client.get("/app/").headers["cache-control"] == "no-cache"
+    assert "cache-control" not in client.get("/api/jobs").headers

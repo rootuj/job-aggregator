@@ -1,7 +1,8 @@
+import { TriangleAlertIcon } from 'lucide-react'
 import { useEffect } from 'react'
 
 import { CompanyMark } from '@/components/CompanyMark'
-import { formatPosted } from '@/lib/jobs'
+import { describeUpdated, formatPosted } from '@/lib/jobs'
 import { cn } from '@/lib/utils'
 import type { Job } from '@/types'
 
@@ -19,9 +20,24 @@ type Props = {
   onSelect: (id: string) => void
   filter: Filter
   onFilterChange: (filter: Filter) => void
+  updatedAt: string | null
 }
 
-export function JobList({ jobs, selectedId, onSelect, filter, onFilterChange }: Props) {
+function UpdatedNote({ iso }: { iso: string }) {
+  const { label, stale } = describeUpdated(iso)
+  if (!stale) return <p className="mt-0.5 text-xs text-muted-foreground">Updated {label}</p>
+  return (
+    <p className="mt-2 flex items-start gap-1.5 rounded-md bg-amber-100 px-2 py-1.5 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+      <TriangleAlertIcon className="mt-px size-3.5 shrink-0" />
+      <span>
+        Last updated {label}. The daily 9am run may have been missed, for example if your Mac was off. Ask Claude to
+        run the pipeline.
+      </span>
+    </p>
+  )
+}
+
+export function JobList({ jobs, selectedId, onSelect, filter, onFilterChange, updatedAt }: Props) {
   useEffect(() => {
     document.querySelector('[data-job-row][aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [selectedId])
@@ -35,6 +51,7 @@ export function JobList({ jobs, selectedId, onSelect, filter, onFilterChange }: 
             {jobs.length} {jobs.length === 1 ? 'match' : 'matches'}
           </span>
         </div>
+        {updatedAt && <UpdatedNote iso={updatedAt} />}
         <div className="mt-3 flex gap-1.5" role="group" aria-label="Filter jobs">
           {FILTERS.map(({ value, label }) => (
             <button
