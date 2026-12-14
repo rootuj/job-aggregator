@@ -1,5 +1,6 @@
 import json
 import os
+from pathlib import Path
 
 import pytest
 import yaml
@@ -195,3 +196,109 @@ def test_api_status_reports_when_the_job_list_was_last_written(client):
 def test_the_app_start_page_is_rechecked_on_every_load(client):
     assert client.get("/app/").headers["cache-control"] == "no-cache"
     assert "cache-control" not in client.get("/api/jobs").headers
+
+
+def test_api_profile_has_empty_defaults_with_no_profile(client):
+    profile = client.get("/api/profile").json()
+    assert profile["name"] == ""
+    assert profile["target_titles"] == []
+    assert profile["locations"] == {"ranked": [], "exclude": []}
+    assert profile["comp_floor_usd"] is None
+
+
+def test_api_profile_fills_in_blank_yaml_entries(client):
+    main_module.PROFILE_PATH.write_text("name: Test User\nmust_haves:\nlocations:\n  ranked:\n    - Remote (US)\n  exclude:\n")
+
+    profile = client.get("/api/profile").json()
+
+    assert profile["name"] == "Test User"
+    assert profile["must_haves"] == []
+    assert profile["locations"] == {"ranked": ["Remote (US)"], "exclude": []}
+    assert "resumes_folder" not in profile
+
+
+def test_saving_the_profile_cleans_lists_and_keeps_fields_it_does_not_edit(client):
+    main_module.PROFILE_PATH.write_text(yaml.safe_dump({"name": "Old", "resumes_folder": "custom/", "hobby": "chess"}))
+
+    response = client.put("/api/profile", json={
+        "name": "  New Name ",
+        "target_titles": ["Principal Product Manager", "  ", " Head of Product "],
+        "locations": {"ranked": ["Remote (US)"], "exclude": []},
+        "comp_floor_usd": 200000,
+    })
+
+    assert response.status_code == 200
+    assert response.json()["target_titles"] == ["Principal Product Manager", "Head of Product"]
+    saved = yaml.safe_load(main_module.PROFILE_PATH.read_text())
+    assert saved["name"] == "New Name"
+    assert saved["comp_floor_usd"] == 200000
+    assert saved["resumes_folder"] == "custom/"
+    assert saved["hobby"] == "chess"
+
+
+def test_saving_the_profile_rejects_a_negative_pay_floor(client):
+    response = client.put("/api/profile", json={"comp_floor_usd": -5})
+    assert response.status_code == 422
+    assert not main_module.PROFILE_PATH.exists()
+
+
+_EXAMPLE_PROFILE = Path(__file__).resolve().parents[2] / "profile.example.yaml"
+_NEW_SETTINGS = {
+    "name": "New Name",
+    "target_titles": ["Principal Product Manager"],
+    "seniority_levels": ["Mid", "Senior", "Staff", "Principal"],
+    "industries_or_lanes": [],
+    "locations": {"ranked": ["Austin, TX", "Remote (US)"], "exclude": []},
+    "needs_visa_sponsorship": True,
+    "comp_floor_usd": None,
+    "must_haves": ["Health insurance"],
+    "dealbreakers": ["Unpaid trial work", "Relocation required"],
+}
+
+
+def _comment_lines(text: str) -> list[str]:
+    return [line.strip() for line in text.splitlines() if line.strip().startswith("#")]
+
+
+def test_saving_the_profile_keeps_every_comment(client):
+    example = _EXAMPLE_PROFILE.read_text()
+    main_module.PROFILE_PATH.write_text(example)
+
+    assert client.put("/api/profile", json=_NEW_SETTINGS).status_code == 200
+
+    saved_text = main_module.PROFILE_PATH.read_text()
+    assert _comment_lines(saved_text) == _comment_lines(example)
+    saved = yaml.safe_load(saved_text)
+    assert saved["seniority_levels"] == ["Mid", "Senior", "Staff", "Principal"]
+    assert saved["locations"] == {"ranked": ["Austin, TX", "Remote (US)"], "exclude": []}
+    assert saved["resumes_folder"] == "my-job-search/resumes/"
+
+
+def test_saved_comments_stay_above_their_own_setting(client):
+    main_module.PROFILE_PATH.write_text(_EXAMPLE_PROFILE.read_text())
+
+    client.put("/api/profile", json=_NEW_SETTINGS)
+
+    lines = main_module.PROFILE_PATH.read_text().splitlines()
+    assert lines[lines.index("dealbreakers:") - 1] == "# Things that rule a job out for you"
+    assert lines[lines.index("  exclude: []") - 1].strip() == "# Keep this list short, since hidden jobs are never shown or scored."
+    assert lines[0] == "# Example profile for the job agent."
+
+
+def test_saving_twice_does_not_repeat_comments(client):
+    main_module.PROFILE_PATH.write_text(_EXAMPLE_PROFILE.read_text())
+
+    client.put("/api/profile", json=_NEW_SETTINGS)
+    once = main_module.PROFILE_PATH.read_text()
+    client.put("/api/profile", json=_NEW_SETTINGS)
+
+    assert main_module.PROFILE_PATH.read_text() == once
+
+
+def test_the_old_settings_page_keeps_comments_too(client):
+    example = _EXAMPLE_PROFILE.read_text()
+    main_module.PROFILE_PATH.write_text(example)
+
+    client.post("/settings", data={"name": "Form User", "target_titles": "PM\nSenior PM"})
+
+    assert _comment_lines(main_module.PROFILE_PATH.read_text()) == _comment_lines(example)

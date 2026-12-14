@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { CommandSearch } from '@/components/CommandSearch'
 import { JobDetail } from '@/components/JobDetail'
 import { type Filter, JobList } from '@/components/JobList'
+import { Settings } from '@/components/Settings'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { isRemote, postedWithinDays } from '@/lib/jobs'
@@ -18,6 +19,12 @@ function applyFilter(jobs: Job[], filter: Filter): Job[] {
 
 function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA'].includes(target.tagName))
+}
+
+type View = 'today' | 'settings'
+
+function viewFromHash(): View {
+  return window.location.hash === '#settings' ? 'settings' : 'today'
 }
 
 function ThemeToggle() {
@@ -51,6 +58,17 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const [updatedAt, setUpdatedAt] = useState<string | null>(null)
+  const [view, setView] = useState<View>(viewFromHash)
+
+  // The view lives in the address (#settings) so Back and bookmarks work.
+  useEffect(() => {
+    const onHashChange = () => setView(viewFromHash())
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
+  const goTo = (next: View) => {
+    window.location.hash = next === 'settings' ? 'settings' : ''
+  }
 
   useEffect(() => {
     fetch('/api/jobs')
@@ -70,6 +88,7 @@ export default function App() {
   const selected = visibleJobs.find((job) => job.id === selectedId) ?? visibleJobs[0] ?? null
 
   const selectJob = (id: string) => {
+    goTo('today')
     if (!visibleJobs.some((job) => job.id === id)) setFilter('all')
     setSelectedId(id)
   }
@@ -81,7 +100,7 @@ export default function App() {
         setSearchOpen((open) => !open)
         return
       }
-      if (searchOpen || isTyping(event.target) || !selected) return
+      if (searchOpen || view !== 'today' || isTyping(event.target) || !selected) return
       const step = event.key === 'ArrowDown' || event.key === 'j' ? 1 : event.key === 'ArrowUp' || event.key === 'k' ? -1 : 0
       if (step === 0) return
       event.preventDefault()
@@ -91,7 +110,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [searchOpen, selected, visibleJobs])
+  }, [searchOpen, view, selected, visibleJobs])
 
   let content
   if (loadFailed) {
@@ -156,7 +175,13 @@ export default function App() {
         <nav className="flex flex-col items-center gap-1 border-r py-3" aria-label="Main">
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="secondary" size="icon" aria-label="Today" aria-current="page">
+              <Button
+                variant={view === 'today' ? 'secondary' : 'ghost'}
+                size="icon"
+                aria-label="Today"
+                aria-current={view === 'today' ? 'page' : undefined}
+                onClick={() => goTo('today')}
+              >
                 <SunriseIcon />
               </Button>
             </TooltipTrigger>
@@ -165,19 +190,29 @@ export default function App() {
           <div className="flex-1" />
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon" asChild>
-                <a href="/settings" aria-label="Settings">
-                  <SettingsIcon />
-                </a>
+              <Button
+                variant={view === 'settings' ? 'secondary' : 'ghost'}
+                size="icon"
+                aria-label="Settings"
+                aria-current={view === 'settings' ? 'page' : undefined}
+                onClick={() => goTo('settings')}
+              >
+                <SettingsIcon />
               </Button>
             </TooltipTrigger>
             <TooltipContent side="right">Settings</TooltipContent>
           </Tooltip>
         </nav>
-        {content}
+        {view === 'today' && content}
+        {/* Kept mounted while hidden so unsaved edits survive a trip to Today. */}
+        <main className={view === 'settings' ? 'col-span-2 min-h-0 overflow-y-auto px-8 py-7' : 'hidden'}>
+          <div className="max-w-3xl">
+            <Settings />
+          </div>
+        </main>
       </div>
 
-      <CommandSearch open={searchOpen} onOpenChange={setSearchOpen} jobs={jobs ?? []} onSelectJob={selectJob} />
+      <CommandSearch open={searchOpen} onOpenChange={setSearchOpen} jobs={jobs ?? []} onSelectJob={selectJob} onOpenSettings={() => goTo('settings')} />
     </div>
   )
 }

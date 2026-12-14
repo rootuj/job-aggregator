@@ -669,8 +669,34 @@ Job Aggregator/
     `/app` pages on every load (`Cache-Control: no-cache`); the
     compiled code files get a new name each build, so they stay cached.
   - 3 more dashboard tests (19 total).
-  - **Not yet done**: Settings screen in React, then removing the old
-    Jinja2 pages (`/` still shows the old page); `install.sh` doesn't
+  - **Settings screen in React** (`/app/#settings`, also from ⌘K):
+    edits the same profile.yaml fields as the old page, through
+    `GET`/`PUT /api/profile`. Lists are edited one entry per row;
+    ranked locations get up/down arrows. Each field says what it
+    affects. Only job titles and ranked locations change the free
+    ranking (the pipeline code reads nothing else). Every other field
+    is used only when Claude calculates a Job Score. The salary box
+    accepts "180K", "$180,000" or "180000", and refuses anything
+    else instead of guessing. Unsaved edits survive switching to
+    Today, and the browser warns before closing with unsaved edits.
+    Saving keeps fields the screen doesn't edit (`resumes_folder`,
+    anything added by hand). Tested against a scratch copy of the
+    example profile, never the real one. 4 more dashboard tests (23
+    total).
+  - **Saving keeps profile.yaml's comments** (fixed; both the old and
+    new Settings pages used to drop them). Before saving, the server
+    remembers the comment lines above each setting, writes the file,
+    then puts each block back above the same setting. No new library:
+    ruamel.yaml, the usual comment-keeping one, was tried first. It
+    lost 11 of the example's 21 comments when a list changed length,
+    because it ties a comment to the end of the list above it rather
+    than to the setting below. Known limits: a comment at the end of a
+    line (`key: value  # note`) or between list items isn't kept, and
+    quotes around text are dropped (same meaning in YAML). Checked on
+    a scratch copy of the real profile: all 16 comments and every
+    value came through unchanged. 4 more tests (27 total).
+  - **Not yet done**: removing the old Jinja2 pages (`/` still shows
+    the old page, and `/settings` still works); `install.sh` doesn't
     build the React app yet, so a fresh copy needs `npm install && npm
     run build` in `dashboard/web` first; resume words matched/missing
     in the detail panel (both lists need a noise filter first — the

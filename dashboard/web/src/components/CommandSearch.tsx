@@ -29,9 +29,10 @@ type Props = {
   onOpenChange: (open: boolean) => void
   jobs: Job[]
   onSelectJob: (id: string) => void
+  onOpenSettings: () => void
 }
 
-export function CommandSearch({ open, onOpenChange, jobs, onSelectJob }: Props) {
+export function CommandSearch({ open, onOpenChange, jobs, onSelectJob, onOpenSettings }: Props) {
   const { resolvedTheme, setTheme } = useTheme()
 
   const run = (action: () => void) => {
@@ -63,7 +64,7 @@ export function CommandSearch({ open, onOpenChange, jobs, onSelectJob }: Props) 
               {resolvedTheme === 'dark' ? <SunIcon /> : <MoonIcon />}
               Switch to {resolvedTheme === 'dark' ? 'light' : 'dark'} mode
             </CommandItem>
-            <CommandItem onSelect={() => run(() => window.location.assign('/settings'))}>
+            <CommandItem onSelect={() => run(onOpenSettings)}>
               <SettingsIcon />
               Edit your preferences
             </CommandItem>

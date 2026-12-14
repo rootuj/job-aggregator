@@ -6,6 +6,7 @@ lives here. Run with `uv run dashboard` from the dashboard/ folder.
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from fastapi import FastAPI, Form, Request
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel, Field
 
 from dashboard.config import PENDING_SCORING_PATH, PROFILE_PATH, SCORED_RESULTS_PATH
 
@@ -119,6 +121,62 @@ def api_status() -> dict:
     return {"jobs_updated_at": modified.isoformat()}
 
 
+class Locations(BaseModel):
+    ranked: list[str] = Field(default_factory=list)
+    exclude: list[str] = Field(default_factory=list)
+
+
+class ProfileSettings(BaseModel):
+    """The profile.yaml fields the Settings screen edits. Anything else in
+    the file (resumes_folder, fields added by hand) is left untouched."""
+
+    name: str = ""
+    target_titles: list[str] = Field(default_factory=list)
+    seniority_levels: list[str] = Field(default_factory=list)
+    industries_or_lanes: list[str] = Field(default_factory=list)
+    locations: Locations = Field(default_factory=Locations)
+    needs_visa_sponsorship: bool = False
+    comp_floor_usd: int | None = Field(default=None, ge=0)
+    must_haves: list[str] = Field(default_factory=list)
+    dealbreakers: list[str] = Field(default_factory=list)
+
+
+def _clean(items: list[str]) -> list[str]:
+    return [item.strip() for item in items if item.strip()]
+
+
+def _write_profile(settings: ProfileSettings) -> ProfileSettings:
+    profile = _load_profile()
+    profile.update(
+        name=settings.name.strip(),
+        target_titles=_clean(settings.target_titles),
+        seniority_levels=_clean(settings.seniority_levels),
+        industries_or_lanes=_clean(settings.industries_or_lanes),
+        locations={"ranked": _clean(settings.locations.ranked), "exclude": _clean(settings.locations.exclude)},
+        needs_visa_sponsorship=settings.needs_visa_sponsorship,
+        comp_floor_usd=settings.comp_floor_usd,
+        must_haves=_clean(settings.must_haves),
+        dealbreakers=_clean(settings.dealbreakers),
+    )
+    profile.setdefault("resumes_folder", "my-job-search/resumes/")
+    _save_profile(profile)
+    return ProfileSettings.model_validate(profile)
+
+
+@app.get("/api/profile")
+def api_get_profile() -> ProfileSettings:
+    # Blank YAML entries load as None; let the defaults fill those in.
+    profile = {key: value for key, value in _load_profile().items() if value is not None}
+    if isinstance(profile.get("locations"), dict):
+        profile["locations"] = {key: value for key, value in profile["locations"].items() if value is not None}
+    return ProfileSettings.model_validate(profile)
+
+
+@app.put("/api/profile")
+def api_save_profile(settings: ProfileSettings) -> ProfileSettings:
+    return _write_profile(settings)
+
+
 @app.get("/")
 def index(request: Request):
     return templates.TemplateResponse(
@@ -130,6 +188,56 @@ def _load_profile() -> dict:
     if not PROFILE_PATH.exists():
         return {}
     return yaml.safe_load(PROFILE_PATH.read_text()) or {}
+
+
+class _IndentedListDumper(yaml.SafeDumper):
+    """Indents list items under their key ("  - item"), as setup writes them."""
+
+    def increase_indent(self, flow: bool = False, indentless: bool = False) -> None:
+        return super().increase_indent(flow, False)
+
+
+_KEY_LINE = re.compile(r"^( *)([A-Za-z_][\w-]*):")
+
+
+def _comment_blocks(text: str) -> tuple[dict[tuple[str, ...], list[str]], list[str]]:
+    """The comment (and blank) lines sitting directly above each key, keyed
+    by its path, e.g. ("locations", "ranked"); plus any at the very end."""
+    blocks: dict[tuple[str, ...], list[str]] = {}
+    pending: list[str] = []
+    parent = ""
+    for line in text.splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            pending.append(line)
+            continue
+        match = _KEY_LINE.match(line)
+        if match:
+            indent, key = match.groups()
+            if not indent:
+                parent = key
+            path = (key,) if not indent else (parent, key)
+            if pending:
+                blocks[path] = pending
+        pending = []
+    return blocks, pending
+
+
+def _save_profile(profile: dict) -> None:
+    """Write profile.yaml, putting back the explanation comments above each
+    setting. Plain YAML writing drops comments; this keeps them in place."""
+    original = PROFILE_PATH.read_text() if PROFILE_PATH.exists() else ""
+    blocks, trailing = _comment_blocks(original)
+    lines: list[str] = []
+    parent = ""
+    for line in yaml.dump(profile, Dumper=_IndentedListDumper, sort_keys=False, allow_unicode=True, width=1000).splitlines():
+        match = _KEY_LINE.match(line)
+        if match:
+            indent, key = match.groups()
+            if not indent:
+                parent = key
+            lines.extend(blocks.get((key,) if not indent else (parent, key), []))
+        lines.append(line)
+    PROFILE_PATH.write_text("\n".join(lines + trailing).rstrip("\n") + "\n")
 
 
 def _lines_to_list(text: str) -> list[str]:
@@ -171,7 +279,7 @@ def save_settings(
     profile["dealbreakers"] = _lines_to_list(dealbreakers)
     profile.setdefault("resumes_folder", "my-job-search/resumes/")
 
-    PROFILE_PATH.write_text(yaml.safe_dump(profile, sort_keys=False))
+    _save_profile(profile)
     return RedirectResponse(url="/settings", status_code=303)
 
 

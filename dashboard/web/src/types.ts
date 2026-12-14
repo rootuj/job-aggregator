@@ -30,3 +30,16 @@ export type Job = {
   best_resume: string | null
   score: JobScore | null
 }
+
+// The profile.yaml fields the Settings screen edits (GET/PUT /api/profile).
+export type Profile = {
+  name: string
+  target_titles: string[]
+  seniority_levels: string[]
+  industries_or_lanes: string[]
+  locations: { ranked: string[]; exclude: string[] }
+  needs_visa_sponsorship: boolean
+  comp_floor_usd: number | null
+  must_haves: string[]
+  dealbreakers: string[]
+}
